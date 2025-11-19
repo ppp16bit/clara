@@ -2,3 +2,5 @@ fastapi
 uvicorn[standard]
 httpx
 pydantic
+qdrant-client==1.8.0
+redis[asyncio]
