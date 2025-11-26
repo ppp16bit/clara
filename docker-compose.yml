@@ -2,24 +2,23 @@ services:
   ollama:
     image: ollama/ollama:latest
     container_name: ollama
-    ports:
-      - "11434:11434"
-    volumes:
-      - ./docker_ollama/models:/root/.ollama/models
     deploy:
       resources:
         reservations:
           devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
-    devices:
-      - "nvidia.com/gpu=all"
+            - capabilities: [gpu]
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+    volumes:
+      - ./docker_ollama/models:/root/.ollama/models
+    ports:
+      - "11434:11434"
     networks:
       - clara-net
 
   clara-api:
-    build: .
+    image: pppedro/clara-api:v01
     container_name: clara-api
     env_file:
       - .env
@@ -29,6 +28,35 @@ services:
       - ollama
     networks:
       - clara-net
+    restart: unless-stopped
+
+  qdrant-vectorial-database-01:
+    image: qdrant/qdrant:latest
+    container_name: qdrant-vectorial-database
+    ports:
+      - "6333:6333"
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: "2g"
+    networks:
+      - clara-net
+    restart: unless-stopped
+
+  cache-server-01:
+    image: redis:7-alpine
+    container_name: via-me-redis
+    ports:
+      - "6379:6379"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: "2g"
+    networks:
+      - clara-net
+    restart: unless-stopped
 
 networks:
   clara-net:

@@ -60,6 +60,12 @@ class ClaraResTask(BaseModel):
     response: str
     model: str = OLLAMA_MODEL
     tasks: List[TaskItem] = []
+    
+class ClaraResTask(BaseModel):
+    response: str
+    model: str = OLLAMA_MODEL
+    tasks: List[TaskItem] = []
+    should_generate: bool = False
 
 class KnowledgeItem(BaseModel):
     id: str | None = None
@@ -110,6 +116,20 @@ def extract_json_from_response(response_text: str):
             print(f"error: {expection}")
             print(f"no valid JSON found in: {text}")
     return None
+
+def check_should_generate(called: bool) -> ClaraResTask:
+    if called:
+        return ClaraResTask(
+            response="generate_tasks called",
+            should_generate=True,
+            tasks=[]
+        )
+
+    return ClaraResTask(
+        response="generate_tasks not called",
+        should_generate=False,
+        tasks=[]
+    )
 
 async def get_embedding(text: str) -> List[float]:
     cached = await redis_client.get(f"embedding:{text}")
@@ -210,7 +230,20 @@ USER:
         return {"response": response_text, "model": OLLAMA_MODEL}
     result = await get_or_set_cache(cache_key, compute)
     return ClaraRes(**result)
-        
+
+@app.post("/api/clara/check_generate", response_model=ClaraResTask)
+async def check_generate(request: PromptReq):
+    text = request.prompt.lower()
+    trigger_words = [
+        "tarefa", "tarefas", "adicionar", "adiciona",
+        "criar", "crie", "organizar", "organize",
+        "planejar", "planeje", "lista", "listar",
+        "comprar", "lavar", "fazer"
+    ]
+    should = any(w in text for w in trigger_words)
+    result = check_should_generate(should)
+    return result
+
 @app.post("/api/clara/generate_tasks", response_model=ClaraResTask)
 async def generate_task(request: PromptReq):
     cache_key = get_cache_key("tasks:", request.prompt)
